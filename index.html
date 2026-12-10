@@ -129,7 +129,7 @@ const clean = t => String(t ?? "").replace(/</g, "＜").replace(/>/g, "＞").tri
 const URLQ = new URLSearchParams(location.search);
 const PREVIEW = URLQ.has("preview"), TV = !PREVIEW && !URLQ.has("room") && !URLQ.has("play"), PLAY = !PREVIEW && !TV;
 const PREFIX = "jdracer-kr-", MAXK = 30;
-const RACE_URL = "https://envan-k.github.io/racer/demos/racer.html?room=", RAID_URL = "https://envan-k.github.io/raid/play.html?room=", CLASS_URL = "https://envan-k.github.io/racer/demos/class.html", RAIDTV_URL = "https://envan-k.github.io/raid/", RES_URL = "https://envan-k.github.io/racer/demos/class.html?tab=res";
+const DUNGEON_URL = "https://envan-k.github.io/dungeon/?room=", RACE_URL = "https://envan-k.github.io/racer/demos/racer.html?room=", RAID_URL = "https://envan-k.github.io/raid/play.html?room=", CLASS_URL = "https://envan-k.github.io/racer/demos/class.html", RAIDTV_URL = "https://envan-k.github.io/raid/", RES_URL = "https://envan-k.github.io/racer/demos/class.html?tab=res";
 let code = (URLQ.get("room") || "").replace(/\D/g, "").slice(0, 4);
 if (URLQ.has("room")) history.replaceState(null, "", location.pathname + "?play");
 if (PLAY && !code) code = sessionStorage.getItem("town:room") || "";
@@ -533,7 +533,7 @@ const NPCS = [["수학", "부엉이", "수학 부엉이 선생님", "#4f8de8"], 
 const PORTALS = [
   { k: "race", em: "🏁", title: "레이싱 경기장", a: PORTALS_A.race },
   { k: "cave", em: "🐉", title: "보스 동굴", a: PORTALS_A.cave },
-  { k: "dungeon", em: "🏗️", title: "지식 던전 (공사 중)", a: PORTALS_A.dungeon }].map(p => Object.assign(p, { x: Math.cos(p.a) * PORTAL_R, z: Math.sin(p.a) * PORTAL_R, ry: Math.atan2(-Math.cos(p.a), -Math.sin(p.a)) }));
+  { k: "dungeon", em: "⚔️", title: "지식 던전", a: PORTALS_A.dungeon }].map(p => Object.assign(p, { x: Math.cos(p.a) * PORTAL_R, z: Math.sin(p.a) * PORTAL_R, ry: Math.atan2(-Math.cos(p.a), -Math.sin(p.a)) }));
 function portalTo(p, lx, lz) { const c = Math.cos(p.ry), s = Math.sin(p.ry); return { x: p.x + lx * c + lz * s, z: p.z - lx * s + lz * c }; }
 const HALO = canvasTex(128, 128, (x) => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, "rgba(255,230,120,.9)"); g.addColorStop(0.4, "rgba(255,200,60,.35)"); g.addColorStop(1, "rgba(255,200,60,0)"); x.fillStyle = g; x.fillRect(0, 0, 128, 128); });
 { const [race, cave, dun] = PORTALS;
@@ -557,16 +557,20 @@ const HALO = canvasTex(128, 128, (x) => { const g = x.createRadialGradient(64, 6
     [-1, 1].forEach(s => { const e = new THREE.Mesh(SPH(0.17, 12, 10), glow("#d28bff", 3.2)); e.position.set(s * 0.55, 1.15, 4.55); e.scale.set(1, 0.55, 1); g.add(e); });
     colliders.push(Object.assign(portalTo(cave, 0, -1.2), { r: 5.4 }));
     cave.trig = portalTo(cave, 0, 6.6); cave.g = g; }
-  { const g = new THREE.Group(); g.position.set(dun.x, 0, dun.z); g.rotation.y = dun.ry; scene.add(g); const b = new Batch(), W = mat("#c8955a", 0.8);
-    [[-1.6, 0, -0.6, 1.1], [-0.4, 0, -0.9, 0.9], [-1.1, 1.0, -0.7, 0.8], [1.5, 0, -0.5, 1.0]].forEach(([x, y, z, s]) => b.add(T3(RB(s, s, s, 0.05), x, y + s / 2, z), W));
-    for (let i = -3; i <= 3; i++) b.add(T3(RB(0.5, 0.9, 0.12, 0.03), i * 0.95, 0.45, 1.9), mat(i % 2 ? "#ffd23f" : "#2b2f3a", 0.6));
-    b.add(T3(RB(6.8, 0.14, 0.08, 0.02), 0, 0.72, 1.9), mat("#ffd23f", 0.6)); b.build(g);
-    colliders.push(Object.assign(portalTo(dun, 0, -0.6), { r: 2.2 }));
-    dun.trig = portalTo(dun, 0, 3.6); dun.g = g; }
+  { const g = new THREE.Group(); g.position.set(dun.x, 0, dun.z); g.rotation.y = dun.ry; scene.add(g); const b = new Batch(), ST = mat("#6f6a7d", 0.9), ST2 = mat("#57526a", 0.9);
+    [-1, 1].forEach(s => { for (let i = 0; i < 5; i++) b.add(T3(RB(1.1, 0.86, 1.1, 0.08), s * 2.2, 0.43 + i * 0.86, 0, 0, (i % 2) * 0.12), i % 2 ? ST2 : ST); b.add(T3(CONE(0.24, 0.6, 10), s * 2.2, 4.85, 0.2), glow("#c58bff", 2.2)); });
+    b.add(T3(RB(5.6, 1.0, 1.3, 0.1), 0, 4.6, 0), ST2).add(T3(RB(1.0, 0.8, 0.3, 0.06), 0, 4.6, 0.62), mat("#2b2838", 0.6));
+    b.add(T3(RB(4.8, 0.2, 2.6, 0.06), 0, 0.1, 0.9), ST2).add(T3(RB(4.0, 0.2, 1.4, 0.06), 0, 0.3, 0.3), ST);   // 계단
+    b.build(g);
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 4.05), mat("#7b3fc4", 0.3, 0, { emissive: "#9b5cff", emissiveIntensity: 1.5, side: THREE.DoubleSide })); door.position.set(0, 2.43, -0.1); g.add(door);
+    const sw = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.6), new THREE.MeshBasicMaterial({ map: canvasTex(128, 80, x => { x.font = "64px 'Segoe UI Emoji',sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("⚔️", 64, 42); }), transparent: true })); sw.position.set(0, 4.6, 0.78); g.add(sw);
+    [-1, 1].forEach(s => colliders.push(Object.assign(portalTo(dun, s * 2.2, 0), { r: 0.75 })));
+    colliders.push(Object.assign(portalTo(dun, 0, -1.2), { r: 1.6 }));
+    dun.trig = portalTo(dun, 0, 2.6); dun.g = g; dun.door = door; }
   const s1 = portalTo(race, -5.6, 2.6), s2 = portalTo(cave, 5.2, 7.2), s3 = portalTo(dun, 3.6, 2.8);
   sign(["🏁 레이싱 경기장", "선생님이 방을 열면 함께 달려요"], s1.x, s1.z, race.ry, 0.85, "#c0392b");
   sign(["🐉 보스 동굴", "우리 반이 함께 보스를 물리쳐요"], s2.x, s2.z, cave.ry, 0.85, "#5b3f8c");
-  sign(["🏗️ 지식 던전", "공사 중이에요 · 곧 열려요!"], s3.x, s3.z, dun.ry, 0.85, "#8a6a2b");
+  sign(["⚔️ 지식 던전", "과목별 던전 · 보스를 물리쳐요"], s3.x, s3.z, dun.ry, 0.85, "#5b3f8c");
   // 문이 열리면(선생님이 레이싱·레이드 방을 열면) 빛 기둥 + "열렸어요" 표시
   PORTALS.forEach(p => { if (p.k === "dungeon") return;
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 14, 32, 1, true), new THREE.MeshBasicMaterial({ color: p.k === "race" ? "#ffcf4a" : "#c58bff", transparent: true, opacity: 0.0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
@@ -741,7 +745,9 @@ function openShop(msg = "") {
 }
 // ── 문 (다른 게임) ──
 function openPortal(p) {
-  if (p.k === "dungeon") { openPanel("portal", `<div class="who"><span class="em">🏗️</span><div>지식 던전</div></div><p style="line-height:1.6">아직 공사 중이에요! 단원별 던전과 보스가 들어올 자리예요.</p><div class="bot"><span></span><button class="btn primary" id="poX">닫기</button></div>`); $("poX").onclick = closePanel; return; }
+  if (p.k === "dungeon") { const ok = PREVIEW || net.alive;
+    openPanel("portal", `<div class="who"><span class="em">⚔️</span><div>지식 던전</div></div><p style="line-height:1.6">과목별 던전에서 몬스터에 부딪히면 문제! 맞혀서 물리치고 3층의 보스를 무찔러요.<br><span class="muted">${PREVIEW ? "🧪 미리 보기" : ok ? "혼자 탐험해요 · 푼 문제는 선생님 학급 결과에 쌓여요 · 언제든 마을로 돌아올 수 있어요" : "마을 방에 연결되어 있을 때 들어갈 수 있어요"}</span></p><div class="bot"><button class="btn" id="poX">닫기</button>${ok ? `<button class="btn red" id="poGo">▶ 들어가기</button>` : ""}</div>`);
+    $("poX").onclick = closePanel; const g = $("poGo"); if (g) g.onclick = () => { if (PREVIEW) { location.href = "https://envan-k.github.io/dungeon/?preview"; return; } leaving = true; hostSend({ t: "bye" }); location.href = DUNGEON_URL + code; }; return; }
   const race = p.k === "race", c = doors[race ? "race" : "raid"], name = race ? "🏁 레이싱 경기장" : "🐉 보스 동굴";
   let body, go = "";
   if (PREVIEW) { body = `수업 시간에 선생님이 <b>${race ? "레이싱 방" : "보스 레이드"}</b>을 열면 여기가 열려요.<br><span class="muted">🧪 미리 보기에서는 미리 해 보기로 열려요.</span>`; go = `<a class="btn red" href="${race ? "https://envan-k.github.io/racer/demos/racer.html?preview=1" : "https://envan-k.github.io/raid/play.html?preview=1"}" target="_blank">▶ 미리 해 보기</a>`; }
@@ -757,7 +763,7 @@ function openHelp() {
     <li>💬 광장의 <b>마을 선생님</b>에게 가면 문제를 내 줘요. 맞히면 🪙 코인! <b>오늘의 목표 ${GOAL}문제</b>를 채우면 보너스</li>
     <li>⭐ 틀린 문제는 <b>복습 별</b>이 되어 마을에 숨어요. 찾아서 다시 맞히면 🪙 30</li>
     <li>🏠 <b>내 집</b>(파란 이름표)에 가면 코인으로 집을 키우고 마당을 꾸며요. 친구들 화면과 선생님 TV에도 내 집이 보여요</li>
-    <li>🏁 레이싱 경기장 · 🐉 보스 동굴은 선생님이 방을 열면 빛이 나요. 걸어 들어가면 그 게임으로 가요</li>
+    <li>⚔️ <b>지식 던전</b>(섬 북쪽 보라색 문)은 언제든 혼자 탐험 · 🏁 레이싱 경기장 · 🐉 보스 동굴은 선생님이 방을 열면 빛이 나요</li>
     <li>🎥 오른쪽 위 버튼으로 <b>위에서 보기 ↔ 뒤에서 보기</b> · 👋 😄 👍 🎉 로 친구에게 인사</li></ul>
     <div class="bot"><span class="muted">${PREVIEW ? "🧪 미리 보기 · 친구들은 컴퓨터가 움직여요" : "실제 이름 대신 별명만 보여요"}</span><button class="btn primary" id="hX">시작하기</button></div>`);
   $("hX").onclick = () => { town.helped = true; saveTown(); closePanel(); };
@@ -849,8 +855,8 @@ function checkNear() {
   const cand = (d, label, fn, door) => { if (d < bd) { bd = d; best = { label, fn, door }; } };
   NPCS.forEach(n => { const d = Math.hypot(n.x - me.x, n.z - me.z); if (d < 3.3) cand(d, `💬 말 걸기 · ${EMOJI[n.ani]} ${n.name}`, () => openQuiz({ npc: n })); });
   if (MY_PLOT >= 0) { const p = plotPos(MY_PLOT), d = Math.hypot(p.x - me.x, p.z - me.z); if (d < 5.2) cand(d - 1, "🏠 내 집 꾸미기", () => openShop()); }
-  PORTALS.forEach(p => { const d = Math.hypot(p.trig.x - me.x, p.trig.z - me.z), open = p.k !== "dungeon" && !!doors[p.k === "race" ? "race" : "raid"];
-    if (d < 3.6) cand(d, `${p.em} ${open ? "열렸어요! 들어가기" : "들어가기"} · ${p.title}`, () => openPortal(p), open); });
+  PORTALS.forEach(p => { const d = Math.hypot(p.trig.x - me.x, p.trig.z - me.z), dg = p.k === "dungeon", open = dg ? PREVIEW || net.alive : !!doors[p.k === "race" ? "race" : "raid"];
+    if (d < 3.6) cand(d, `${p.em} ${open && !dg ? "열렸어요! 들어가기" : "들어가기"} · ${p.title}`, () => openPortal(p), open); });
   actFn = best && !panel.mode ? best.fn : null;
   $("act").classList.toggle("on", !!actFn); $("act").classList.toggle("door", !!(best && best.door));
   if (best) $("act").textContent = best.label + (COARSE ? "" : "  (E)");
@@ -949,7 +955,7 @@ const setName = () => { const s = SETS.find(x => x.id === cfg.set); return s ? `
 const tvState = { ok: 0, n: 0, rn: "", at: 0, feed: [] };
 const castAll = (d, except) => conns.forEach(k => { if (k.id !== except) send(k.conn, d); });
 const homeOf = pid => homes[pid] ? { pid, plot: homes[pid].plot, name: homes[pid].name, emoji: homes[pid].emoji, look: homes[pid].look } : null;
-const onlineList = () => [...conns.values()].map(k => ({ idx: k.idx, pid: k.pid, name: k.name, emoji: k.emoji, ani: k.ani, plot: homes[k.pid] ? homes[k.pid].plot : -1, x: k.x, z: k.z, h: k.h }));
+const onlineList = () => [...conns.values()].filter(k => !k.dg).map(k => ({ idx: k.idx, pid: k.pid, name: k.name, emoji: k.emoji, ani: k.ani, plot: homes[k.pid] ? homes[k.pid].plot : -1, x: k.x, z: k.z, h: k.h }));
 function readDoors() {   // 같은 브라우저에서 연 레이싱·레이드 방 (수업 진행 화면 · 레이드 TV가 적어 둠)
   let r = {}; try { r = JSON.parse(localStorage.getItem("edu:rooms") || "{}"); } catch (e) {}
   const fresh = o => o && o.code && Date.now() - (o.at || 0) < 60000 ? o.code : null;
@@ -1009,6 +1015,12 @@ function onData(conn, d) {
     let name = clean(d.name || "친구").slice(0, 14);
     if ([...conns.values()].some(o => o.pid !== pid && o.name === name)) name = name + "·" + (2 + [...conns.values()].filter(o => o.pid !== pid && o.name.startsWith(name)).length);
     const ani = ANIMAL[d.ani] ? d.ani : "곰", emoji = EMOJI[ani] || "🙂";
+    if (d.dungeon) {   // 지식 던전에 들어간 학생: 마을에서는 안 보이고, 푼 문제·소식만 TV로
+      if (idx) { castAll({ t: "leave", idx }, conn.peer); removeOther(idx); } else idx = nextIdx++;
+      conns.set(conn.peer, { id: conn.peer, pid, idx, name, emoji, ani, grade: +d.grade || 0, conn, x: 0, z: 0, h: 0, m: 0, dirty: false, dg: true });
+      send(conn, { t: "welcome", game: "town", dungeon: 1, code: room.code, grade: cfg.grade, set: setPayload() });
+      feed(`⚔️ ${emoji} ${name} 지식 던전에 들어갔어요`); tvPaint(); return;
+    }
     const plot = homes[pid] ? homes[pid].plot : freePlot(pid);
     if (plot < 0) { send(conn, { t: "full", max: MAXK }); setTimeout(() => conn.close(), 500); return; }
     homes[pid] = { pid, plot, name, emoji, ani, look: cleanLook(d.look), at: Date.now() }; saveHomes(); setHome(homeOf(pid));
@@ -1035,6 +1047,10 @@ function onData(conn, d) {
   else if (d.t === "ans") gotAns(k, d);
   else if (d.t === "bundle") gotBundle(d);
   else if (d.t === "bye") drop(conn.peer);
+  else if (d.t === "dg" && k.dg) {   // 던전 소식
+    if (d.e === "clear") feed(`👑 ${k.emoji} ${k.name} ${clean(d.n).slice(0, 20)} 정복! ${clean(d.b).slice(0, 16)}을(를) 물리쳤어요`, 9000);
+    else if (d.e === "lv") feed(`⬆️ ${k.emoji} ${k.name} 레벨 ${Math.round(+d.lv) || ""}!`, 6000);
+  }
 }
 setInterval(() => {   // 움직인 친구 자리만 모아서 1초에 약 7번
   if (!TV || room.phase !== "open") return;
@@ -1065,7 +1081,7 @@ function gotAns(k, d) {
   if (!ok) { qq.wrong++; const c = String(it[4] || "").slice(0, 40); if (c) { const w = qq.w = qq.w || {}; w[c] = (w[c] || 0) + 1; } }
   Store.save("class:results", R);
   const o = others.get(k.idx);
-  if (ok) { if (o) o.g.userData.hop = 1; feed(d.star ? `⭐ ${k.emoji} ${k.name} 복습 별을 되찾았어요!` : d.review ? `💚 ${k.emoji} ${k.name} 복습 성공!` : `🎉 ${k.emoji} ${k.name} 정답!`, 5000); }
+  if (ok && !k.dg) { if (o) o.g.userData.hop = 1; feed(d.star ? `⭐ ${k.emoji} ${k.name} 복습 별을 되찾았어요!` : d.review ? `💚 ${k.emoji} ${k.name} 복습 성공!` : `🎉 ${k.emoji} ${k.name} 정답!`, 5000); }
   tvPaint();
 }
 function feed(txt, ms = 7000) {
@@ -1085,14 +1101,14 @@ function tvPaint() {
       <div class="lab">🎒 학년 <small class="muted">(보기 수·'옳지 않은 것' 문제)</small></div><div class="chips" id="cGrade">${grades.map(g => `<button class="chip ${+cfg.grade === g ? "on" : ""}" data-v="${g}">${g}학년</button>`).join("")}</div>
       <p style="margin-top:14px"><button class="btn primary" id="open" style="font-size:1.1rem;padding:12px 22px" ${room.phase === "connecting" ? "disabled" : ""}>${room.phase === "connecting" ? "📡 여는 중…" : "🚪 마을 방 열기"}</button></p>
       ${room.err ? `<div class="err">⚠️ ${esc(room.err)}</div>` : ""}
-      <div class="muted">🏠 이 반 집 ${Object.keys(homes).length}채가 마을에 있어요 (이 컴퓨터에 저장) · <a href="?preview" target="_blank">👀 혼자 미리 보기</a></div>`;
+      <div class="muted">🏠 이 반 집 ${Object.keys(homes).length}채가 마을에 있어요 (이 컴퓨터에 저장) · <a href="?preview" target="_blank">👀 혼자 미리 보기</a> · <a href="https://envan-k.github.io/dungeon/?preview" target="_blank">⚔️ 던전 미리 보기</a></div>`;
   } else if (room.mini) {
     html = `<div style="display:flex;gap:12px;align-items:center"><div><div class="muted">마을 방 번호</div><div class="code" style="font-size:2.2rem">${room.code}</div></div><button class="btn" id="mini">▸ 크게</button></div>`;
   } else {
     html = `<div style="display:flex;justify-content:space-between;align-items:flex-start"><div><div class="muted">🏡 마을 방 번호</div><div class="code">${room.code}</div></div><button class="btn" id="mini" style="padding:6px 10px">▾ 작게</button></div>
       <div class="qrrow"><div class="qr" id="qr"></div><div class="muted">학생은 <b>QR을 찍거나</b>, 게임 첫 화면에 <b>방 번호</b>를 적어요 → 별명으로 들어와요 (실명 X)<br><br>${setName()} · ${cfg.grade}학년</div></div>
       <div class="lab">👥 마을에 있는 친구 ${on.length}/${MAXK}명</div>
-      ${on.length ? `<div class="kids">${on.map(k => `<span class="kid">${k.emoji} ${esc(k.name)}</span>`).join("")}</div>` : `<p class="muted">학생이 들어오면 자기 집 앞에 나타나요.</p>`}`;
+      ${on.length ? `<div class="kids">${on.map(k => `<span class="kid">${k.dg ? "⚔️" : k.emoji} ${esc(k.name)}</span>`).join("")}</div>` : `<p class="muted">학생이 들어오면 자기 집 앞에 나타나요.</p>`}`;
   }
   if (html !== lastPaint) {
     lastPaint = html; box.innerHTML = html; box.classList.toggle("mini", room.phase === "open" && room.mini);
@@ -1102,7 +1118,8 @@ function tvPaint() {
     const s = $("cSet"); if (s) s.onchange = () => { cfg.set = s.value; Store.save("town:cfg", cfg); tvPaint(); };
     const g = $("cGrade"); if (g) g.onclick = e => { const b = e.target.closest(".chip"); if (!b) return; cfg.grade = +b.dataset.v; Store.save("town:cfg", cfg); tvPaint(); };
   }
-  $("counter").textContent = `🏡 배움 마을 · 지금 ${on.length}명${room.phase === "open" ? ` · 오늘 우리 반 정답 ${tvState.ok}개` : ""}`;
+  const nDg = on.filter(k => k.dg).length;
+  $("counter").textContent = `🏡 배움 마을 · 지금 ${on.length}명${nDg ? ` (⚔️ 던전 ${nDg})` : ""}${room.phase === "open" ? ` · 오늘 우리 반 정답 ${tvState.ok}개` : ""}`;
   const dd = `<div id="doors">${doors.race ? `<span class="door open">🏁 레이싱 문 열림 · ${doors.race}번</span>` : `<span class="door">🏁 레이싱 문 닫힘</span>`}${doors.raid ? `<span class="door open">🐉 보스 동굴 열림 · ${doors.raid}번</span>` : `<span class="door">🐉 보스 동굴 닫힘</span>`}</div>`;
   const tools = `<button class="tb" id="tFull">⛶ 크게</button><button class="tb" id="tCam">${tvCam === "all" ? "🎥 친구 따라가기" : "🎥 마을 전체 보기"}</button>
     <a class="tb" href="${CLASS_URL}" target="_blank" title="새 탭에서 수업 진행 화면 → 수업 방을 열면 마을의 레이싱 문이 열려요">🏁 레이싱 방 열기</a><a class="tb" href="${RAIDTV_URL}" target="_blank" title="새 탭에서 레이드 TV → 방을 열면 보스 동굴이 열려요">🐉 보스 레이드 열기</a>
@@ -1115,7 +1132,7 @@ function tvPaint() {
 // 설정을 바꾸면 들어와 있는 학생에게도 바로
 let lastCfg = JSON.stringify(cfg);
 setInterval(() => { if (!TV || room.phase !== "open") return; const now = JSON.stringify(cfg); if (now !== lastCfg) { lastCfg = now; castAll({ t: "cfg", grade: cfg.grade, set: setPayload() }); } }, 1000);
-addEventListener("pagehide", () => { if (TV && room.phase === "open") castAll({ t: "bye" }); if (PLAY && !leaving) hostSend({ t: "bye" }); });
+addEventListener("pagehide", () => { if (PLAY && !leaving) hostSend({ t: "bye" }); });   // TV를 새로 고쳐도 학생에겐 '닫힘'을 안 보냄 → 같은 방 번호로 다시 열리면 학생이 저절로 다시 연결
 
 // ───────────────── 그리기 ─────────────────
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); bloom.resolution.set(w / 2, h / 2); camera.aspect = w / h; camera.fov = w < h ? 62 : 48; camera.updateProjectionMatrix(); }
