@@ -304,7 +304,7 @@
   function applyRenum(player, d) {
     const np = renumber(player.id, +d.num); if (!np) return null;
     player.num = np.num; player.nick = np.nick;
-    notice(`👥 같은 별명을 쓰는 친구가 있어서<br>숫자만 바꿨어요<br><b style="font-size:1.3rem">${np.emoji} ${np.nick}</b><br><small style="color:#6a7385">코인·기록은 그대로예요. 새 별명을 꼭 기억해요!</small>`);
+    notice(`${d.sync ? "🔁 다른 기기에서 바뀐<br>내 별명 숫자로 맞췄어요" : "👥 같은 별명을 쓰는 친구가 있어서<br>숫자만 바꿨어요"}<br><b style="font-size:1.3rem">${np.emoji} ${np.nick}</b><br><small style="color:#6a7385">코인·기록은 그대로예요. 새 별명을 꼭 기억해요!</small>`);
     return np;
   }
   // ── 선생님 화면(방장)이 쓰는 것: 학급 보관함 지키기 ──
@@ -328,6 +328,8 @@
       const taken = new Set();
       Object.values(vault || {}).forEach(v => { if (v && v.meta && v.pid !== pid) taken.add(nick(v.meta)); });
       (live || []).forEach(o => { if (o.pid !== pid) taken.add(String(o.name).replace(/·\d+$/, "")); });
+      const own = vault && vault[pid] && vault[pid].meta, ownName = own ? nick(own) : "";
+      if (own && ownName !== name && `${own.adj} ${own.ani}` === m[1] && !taken.has(ownName)) return { num: own.num, name: ownName, sync: 1 };   // 다른 기기에서 이미 숫자가 바뀐 별명 → 그 숫자로 맞춤
       if (!taken.has(name)) return null;
       for (let i = 0; i < 300; i++) { const n = 1 + Math.floor(Math.random() * 999), nm = `${m[1]} ${n}`; if (!taken.has(nm)) return { num: n, name: nm }; }
       return null;
