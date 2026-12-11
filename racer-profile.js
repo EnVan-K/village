@@ -137,7 +137,7 @@
       // 새 별명: 꾸밈말 + 동물 + 숫자를 골라서 만듦
       function create() {
         const taken = new Set(list().map(nick));
-        let adjs = pickN(ADJ, 6), anis = pickN(ANI, 6), sel = { adj: adjs[0], ani: anis[0][0], num: 1 + Math.floor(Math.random() * 99), grade: 0 };
+        let adjs = pickN(ADJ, 6), anis = pickN(ANI, 6), sel = { adj: adjs[0], ani: anis[0][0], num: 1 + Math.floor(Math.random() * 999), grade: 0 };
         const draw = () => {
           const dup = taken.has(nick(sel)), first = !list().length;
           box.innerHTML = `${warn}<h1>✨ 새 별명 만들기</h1><p class="sub">진짜 이름 대신 쓰는 <b>게임 별명</b>이에요. 낱말을 골라서 만들어요.</p>
@@ -158,7 +158,7 @@
           box.querySelector(".grades").onclick = e => { const b = e.target.closest("[data-g]"); if (!b) return; sel.grade = +b.dataset.g; draw(); };
           box.querySelectorAll("[data-re]").forEach(b => b.onclick = () => {
             const k = b.dataset.re;
-            if (k === "adj") { adjs = pickN(ADJ, 6); sel.adj = adjs[0]; } else if (k === "ani") { anis = pickN(ANI, 6); sel.ani = anis[0][0]; } else sel.num = 1 + Math.floor(Math.random() * 99);
+            if (k === "adj") { adjs = pickN(ADJ, 6); sel.adj = adjs[0]; } else if (k === "ani") { anis = pickN(ANI, 6); sel.ani = anis[0][0]; } else sel.num = 1 + Math.floor(Math.random() * 999);
             draw(); });
           const back = box.querySelector("#wBack"); if (back) back.onclick = home;
           box.querySelector("#wNext").onclick = () => newPin(sel);
@@ -181,6 +181,7 @@
             dots.forEach((d, i) => d.classList.toggle("f", i < pin.length));
             if (pin.length < 4) return;
             setTimeout(() => {
+              if (!first && easyPin(pin)) { pin = ""; ask(); box.querySelector("#wMsg").textContent = "너무 쉬운 숫자예요 (같은 숫자·1234 같은 차례). 친구가 맞히기 어려운 숫자로 정해요"; return; }
               if (!first) { first = pin; pin = ""; ask(); return; }
               if (pin !== first) { first = ""; pin = ""; ask(); box.querySelector("#wMsg").textContent = "두 번 누른 숫자가 달라요. 처음부터 다시 정해요"; return; }
               if (onSave) { onSave(pin, false); return; }
@@ -229,7 +230,8 @@
           c.on("data", d => { if (link !== me) return;
             if (d.t === "vlist") { clearTimeout(timer); choose(d.list || []); }
             else if (d.t === "bundle") got(d);
-            else if (d.t === "denied") { me.tries = (me.tries || 0) + 1; me.retry && me.retry(me.tries >= 3 ? "비밀 숫자가 달라요. 잊었으면 선생님께 '비밀 숫자 다시 정하기'를 부탁해요" : "비밀 숫자가 달라요. 다시 눌러요"); }
+            else if (d.t === "denied") { me.tries = (me.tries || 0) + 1; me.retry && me.retry((d.left != null ? `숫자가 달라요 (${d.left}번 더 틀리면 잠겨요). ` : "숫자가 달라요. ") + (me.tries >= 2 ? "잊었으면 선생님께 '비밀 숫자 다시 정하기'를 부탁해요" : "다시 눌러요")); }
+            else if (d.t === "locked") { me.retry && me.retry("🔒 여러 번 틀려서 이 별명이 잠겼어요. 선생님께 풀어 달라고 해요"); }
             else if (d.t === "full") fail("방이 꽉 찼어요"); });
         });
       }
@@ -241,12 +243,12 @@
           <button class="big ghost" id="wX">← 뒤로</button>`;
         box.querySelector("#wX").onclick = () => { closeLink(); home(); };
         const pl = box.querySelector(".plist"); if (pl) pl.onclick = e => { const b = e.target.closest(".pc"); if (!b) return; const p = ps[+b.dataset.i];
-          if (p.reset) { link.want = p; link.conn.send({ t: "restore", pid: p.pid, ph: "" }); return; }
-          pinFor(p); };
+          if (p.locked) { box.querySelector(".sub").innerHTML = `🔒 <b>${String(p.nick).replace(/</g, "")}</b>은(는) 비밀 숫자를 여러 번 틀려서 잠겼어요. 선생님께 풀어 달라고 해요`; return; }
+          pinFor(p, !!p.reset); };
       }
-      function pinFor(p) {
+      function pinFor(p, rc) {   // rc: 선생님이 '다시 정하기'를 누른 별명 → 선생님 화면의 확인 숫자를 넣음
         let pin = "";
-        box.innerHTML = `<h1 style="text-align:center;font-size:1.4rem">${p.emoji || ""} ${String(p.nick).replace(/</g, "")}</h1><p class="sub" style="text-align:center">🔒 이 별명의 비밀 숫자 4자리</p>
+        box.innerHTML = `<h1 style="text-align:center;font-size:1.4rem">${p.emoji || ""} ${String(p.nick).replace(/</g, "")}</h1><p class="sub" style="text-align:center">${rc ? "🔑 선생님이 알려 준 <b>확인 숫자 4자리</b><br><small>선생님 화면 학급 보관함에 있어요</small>" : "🔒 이 별명의 비밀 숫자 4자리"}</p>
           <div class="dots">${"<i></i>".repeat(4)}</div><div class="msg" id="wMsg"></div>
           <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-n="${n}">${n}</button>`).join("")}<button data-n="back">⌫</button><button data-n="0">0</button><button data-n="esc" style="font-size:1rem">← 뒤로</button></div>`;
         const dots = [...box.querySelectorAll(".dots i")], show = () => dots.forEach((d, i) => d.classList.toggle("f", i < pin.length));
@@ -258,7 +260,7 @@
           if (n === "back") { pin = pin.slice(0, -1); show(); return; }
           if (pin.length >= 4) return;
           pin += n; show();
-          if (pin.length === 4) link.conn.send({ t: "restore", pid: p.pid, ph: hash(p.pid, pin) });
+          if (pin.length === 4) link.conn.send(rc ? { t: "restore", pid: p.pid, rc: pin } : { t: "restore", pid: p.pid, ph: hash(p.pid, pin) });
         };
       }
       // 받은 기록을 이 기기에 넣음. 이 기기에 같은 별명이 있으면 더 많이 달린 쪽 기록을 씀
@@ -280,8 +282,62 @@
       home();
     });
   }
+  // 너무 쉬운 비밀 숫자: 같은 숫자 4개(0000), 차례(1234·4321·0123…), 1004·1212처럼 흔한 것
+  function easyPin(p) {
+    if (/^(\d)\1{3}$/.test(p)) return true;
+    const d = [...p].map(Number), up = d.every((x, i) => !i || x === d[i - 1] + 1), dn = d.every((x, i) => !i || x === d[i - 1] - 1);
+    return up || dn || ["1004", "1212", "2580", "0852", "1122", "6969", "7777"].includes(p);
+  }
+  // 같은 별명이 있어서 숫자만 바꿈 (기록·고유 번호는 그대로)
+  function renumber(pid, num) {
+    const all = list(), p = all.find(x => x.id === pid); if (!p || !(num > 0)) return null;
+    p.num = Math.round(num); saveList(all); return asPlayer(p);
+  }
+  // 학생 화면에 크게 알려 주는 작은 창
+  function notice(html) {
+    const el = document.createElement("div");
+    el.style.cssText = "position:fixed;inset:0;z-index:300;background:rgba(10,15,30,.55);display:flex;align-items:center;justify-content:center;padding:16px;font-family:inherit";
+    el.innerHTML = `<div style="background:#fff;color:#1f2430;border-radius:20px;padding:20px 20px 16px;width:min(420px,100%);text-align:center;line-height:1.6;box-shadow:0 20px 60px rgba(0,0,0,.35);font-size:1.05rem">${html}<button style="display:block;width:100%;margin-top:14px;font:inherit;font-weight:900;border:0;border-radius:14px;padding:12px;background:#2f6fdf;color:#fff;cursor:pointer">알겠어요</button></div>`;
+    el.querySelector("button").onclick = () => el.remove(); document.body.appendChild(el);
+  }
+  // 학생 화면: 방장이 {t:"renum"}을 보내면 → 숫자를 바꾸고 알려 줌. 바뀐 학생 정보를 돌려줌
+  function applyRenum(player, d) {
+    const np = renumber(player.id, +d.num); if (!np) return null;
+    player.num = np.num; player.nick = np.nick;
+    notice(`👥 같은 별명을 쓰는 친구가 있어서<br>숫자만 바꿨어요<br><b style="font-size:1.3rem">${np.emoji} ${np.nick}</b><br><small style="color:#6a7385">코인·기록은 그대로예요. 새 별명을 꼭 기억해요!</small>`);
+    return np;
+  }
+  // ── 선생님 화면(방장)이 쓰는 것: 학급 보관함 지키기 ──
+  const LOCK_AT = 5;
+  const host = {
+    vlist: vault => Object.values(vault).filter(v => v.meta).map(v => ({ pid: v.pid, nick: nick(v.meta), emoji: emojiOf(v.meta.ani), grade: v.meta.grade, reset: !!v.reset, locked: !!v.lock })),
+    // 별명 가져오기: 돌려주는 값 = 보낼 답. vault는 바뀔 수 있음(틀린 횟수) → 부른 쪽이 저장
+    restore(vault, d, conn) {
+      const v = vault[d.pid]; conn.bad = conn.bad || 0;
+      if (!v || !v.meta) return { t: "denied" };
+      if (v.lock) return { t: "locked" };
+      if (conn.bad >= 8) return { t: "denied" };
+      const ok = v.reset ? !!v.rcode && String(d.rc || "") === String(v.rcode) : !!d.ph && d.ph === v.meta.pin;
+      if (ok) { v.bad = 0; return { t: "bundle", meta: v.meta, data: v.data || {}, reset: !!v.reset }; }
+      conn.bad++; v.bad = (v.bad || 0) + 1; if (v.bad >= LOCK_AT) v.lock = true;
+      return v.lock ? { t: "locked" } : { t: "denied", left: LOCK_AT - v.bad };
+    },
+    // 들어오는 학생 별명이 보관함·지금 방의 '다른 학생'과 같으면 → 비어 있는 숫자를 골라 줌 (없으면 null)
+    clash(vault, pid, name, live) {
+      const m = /^(.*) (\d+)$/.exec(String(name || "")); if (!m) return null;
+      const taken = new Set();
+      Object.values(vault || {}).forEach(v => { if (v && v.meta && v.pid !== pid) taken.add(nick(v.meta)); });
+      (live || []).forEach(o => { if (o.pid !== pid) taken.add(String(o.name).replace(/·\d+$/, "")); });
+      if (!taken.has(name)) return null;
+      for (let i = 0; i < 300; i++) { const n = 1 + Math.floor(Math.random() * 999), nm = `${m[1]} ${n}`; if (!taken.has(nm)) return { num: n, name: nm }; }
+      return null;
+    },
+    // 보관함에 새 기록이 올 때 잠김·틀린 횟수·확인 숫자는 남김
+    keep: (old, entry) => { if (old) { if (old.lock) entry.lock = true; if (old.bad) entry.bad = old.bad; if (entry.reset && old.rcode) entry.rcode = old.rcode; } return entry; },
+    code: () => String(1000 + Math.floor(Math.random() * 9000)),
+  };
   // 다른 별명으로 바꾸기
   function switchUser() { sessionStorage.removeItem(CUR); Store.clear(SOLO); location.reload(); }
   function setGrade(pid, g) { const all = list(), p = all.find(x => x.id === pid); if (p) { p.grade = g; saveList(all); } }
-  window.RacerProfile = { hash, pick, switchUser, setGrade, nick, emojiOf, list };
+  window.RacerProfile = { hash, pick, switchUser, setGrade, nick, emojiOf, list, easyPin, renumber, notice, applyRenum, host };
 })();

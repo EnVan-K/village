@@ -908,6 +908,7 @@ function retry(msg) {
 }
 function gotHost(d) {
   if (!d || typeof d !== "object") return;
+  if (d && d.t === "renum") { window.RacerProfile.applyRenum(PLAYER, d); return; }   // 같은 별명의 다른 친구가 있어 숫자만 바뀜
   if (d.t === "welcome") {
     if (d.game !== "town") { leaving = true; location.replace((d.game === "raid" ? RAID_URL : RACE_URL) + code); return; }   // 레이싱·레이드 방 번호였으면 그 게임으로
     net.alive = true; net.tries = 0; net.idx = d.you.idx; sessionStorage.setItem("town:room", code);
@@ -1014,6 +1015,8 @@ function onData(conn, d) {
     for (const o of conns.values()) if (o.pid === pid && o.id !== conn.peer) { idx = o.idx; send(o.conn, { t: "dup" }); const oc = o.conn; setTimeout(() => { try { oc.close(); } catch (e) {} }, 300); conns.delete(o.id); }   // 같은 별명이 다시 들어옴 → 예전 화면은 끝냄
     if (!idx && conns.size >= MAXK) { send(conn, { t: "full", max: MAXK }); setTimeout(() => conn.close(), 500); return; }
     let name = clean(d.name || "친구").slice(0, 14);
+    const cl = window.RacerProfile.host && window.RacerProfile.host.clash(loadVault(), pid, name, [...conns.values()]);   // 보관함·방에 같은 별명의 다른 학생 → 숫자만 바꾸게
+    if (cl) { name = cl.name; send(conn, { t: "renum", num: cl.num, name: cl.name }); }
     if ([...conns.values()].some(o => o.pid !== pid && o.name === name)) name = name + "·" + (2 + [...conns.values()].filter(o => o.pid !== pid && o.name.startsWith(name)).length);
     const ani = ANIMAL[d.ani] ? d.ani : "곰", emoji = EMOJI[ani] || "🙂";
     if (d.dungeon) {   // 지식 던전에 들어간 학생: 마을에서는 안 보이고, 푼 문제·소식만 TV로
@@ -1036,9 +1039,8 @@ function onData(conn, d) {
     tvPaint();
   }
   else if (!k) {   // 별명 가져오기(다른 기기)는 들어오기 전에 연결함
-    if (d.t === "vlist") { const vault = loadVault(); send(conn, { t: "vlist", list: Object.values(vault).filter(v => v.meta).map(v => ({ pid: v.pid, nick: window.RacerProfile.nick(v.meta), emoji: window.RacerProfile.emojiOf(v.meta.ani), grade: v.meta.grade, reset: !!v.reset })) }); }
-    else if (d.t === "restore") { const v = loadVault()[d.pid]; conn.bad = conn.bad || 0;
-      if (v && v.meta && conn.bad < 6 && (v.reset || (d.ph && d.ph === v.meta.pin))) send(conn, { t: "bundle", meta: v.meta, data: v.data || {}, reset: !!v.reset }); else { conn.bad++; send(conn, { t: "denied" }); } }
+    if (d.t === "vlist") send(conn, { t: "vlist", list: window.RacerProfile.host.vlist(loadVault()) });
+    else if (d.t === "restore") { const vault = loadVault(), r = window.RacerProfile.host.restore(vault, d, conn); try { localStorage.setItem("class:vault", JSON.stringify(vault)); } catch (e) {} send(conn, r); }
   }
   else if (d.t === "p") { k.x = clamp(+d.x / 10 || 0, -ISL, ISL); k.z = clamp(+d.z / 10 || 0, -ISL, ISL); k.h = (+d.h || 0) / 100; k.m = clamp(+d.m || 0, 0, 10) / 10; k.dirty = true;
     const o = others.get(k.idx); if (o) { o.tx = k.x; o.tz = k.z; o.th = k.h; o.m = k.m; } }
@@ -1062,7 +1064,7 @@ const loadVault = () => Store.load("class:vault", {});
 function gotBundle(d) {
   if (!d.pid || !d.meta || d.meta.id !== d.pid) return;
   const vault = loadVault(), old = vault[d.pid], reset = old && old.reset && d.meta.pin === old.meta.pin;
-  vault[d.pid] = { pid: d.pid, meta: d.meta, data: d.data || {}, at: d.at || Date.now(), reset: !!reset };
+  vault[d.pid] = window.RacerProfile.host.keep(old, { pid: d.pid, meta: d.meta, data: d.data || {}, at: d.at || Date.now(), reset: !!reset });
   try { localStorage.setItem("class:vault", JSON.stringify(vault)); } catch (e) {}
 }
 // 학급 결과(수업 진행 화면의 📊)에 '배움 마을' 한 번으로 — 답할 때마다 바로 적어 둠(탭을 그냥 닫아도 남게)
