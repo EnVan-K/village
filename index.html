@@ -971,6 +971,7 @@ function syncDoors() {
 }
 if (TV) { addEventListener("storage", e => { if (e.key === "edu:rooms") syncDoors(); }); setInterval(syncDoors, 3000); }
 async function openRoom(tries = 0) {
+  window.KeepAwake && KeepAwake.on();
   room.phase = "connecting"; room.err = ""; tvPaint();
   try { await loadPeer(); } catch (e) { room.phase = "off"; room.err = "연결 도구를 불러오지 못했어요 (인터넷 확인)"; return tvPaint(); }
   const keep = sessionStorage.getItem("town:code"), c = keep && tries < 4 ? keep : String(1000 + Math.floor(Math.random() * 9000));
@@ -985,6 +986,7 @@ async function openRoom(tries = 0) {
 }
 function closeRoom(ask = true) {
   if (ask && !confirm("마을 방을 닫을까요? 들어온 학생들의 연결이 끊겨요. (학생 집은 마을에 그대로 남아요)")) return;
+  window.KeepAwake && KeepAwake.off();
   sessionStorage.removeItem("town:code"); sessionStorage.removeItem("town:rn"); castAll({ t: "bye" });
   const pr = room.peer; setTimeout(() => { try { pr.destroy(); } catch (e) {} }, 400);
   room.peer = null; room.phase = "off"; room.code = ""; conns.clear(); [...others.keys()].forEach(removeOther); tvPaint();
@@ -1018,7 +1020,7 @@ function onData(conn, d) {
     if (d.dungeon) {   // 지식 던전에 들어간 학생: 마을에서는 안 보이고, 푼 문제·소식만 TV로
       if (idx) { castAll({ t: "leave", idx }, conn.peer); removeOther(idx); } else idx = nextIdx++;
       conns.set(conn.peer, { id: conn.peer, pid, idx, name, emoji, ani, grade: +d.grade || 0, conn, x: 0, z: 0, h: 0, m: 0, dirty: false, dg: true });
-      send(conn, { t: "welcome", game: "town", dungeon: 1, code: room.code, grade: cfg.grade, set: setPayload() });
+      send(conn, { t: "welcome", game: "town", dungeon: 1, code: room.code, grade: cfg.grade, set: setPayload(), doors });
       feed(`⚔️ ${emoji} ${name} 지식 던전에 들어갔어요`); tvPaint(); return;
     }
     const plot = homes[pid] ? homes[pid].plot : freePlot(pid);

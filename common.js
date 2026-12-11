@@ -128,5 +128,12 @@
       `<div class="srs-box b${i}"><div class="srs-n">${n}</div><div class="srs-l">${names[i]}</div></div>`).join("");
   }
 
+  // 방이 열려 있는 동안 TV 컴퓨터 화면이 꺼지거나 잠들지 않게 (지원하는 브라우저만 · 탭을 다시 보면 다시 요청)
+  const KeepAwake = { want: false, lock: null,
+    async on() { this.want = true; try { if (!this.lock && navigator.wakeLock && document.visibilityState === "visible") { this.lock = await navigator.wakeLock.request("screen"); this.lock.addEventListener("release", () => { this.lock = null; }); } } catch (e) {} },
+    off() { this.want = false; try { if (this.lock) this.lock.release(); } catch (e) {} this.lock = null; } };
+  document.addEventListener("visibilitychange", () => { if (KeepAwake.want && document.visibilityState === "visible") KeepAwake.on(); });
+  window.KeepAwake = KeepAwake;
+
   window.Game = { Store, QuizEngine, showQuiz, toast, renderBoxes, shuffle, el };
 })();
