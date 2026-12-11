@@ -2,7 +2,8 @@
  * 정답 레이싱 — "누가 달리나요?" (별명 프로필)
  *  - 실명 없이 낱말을 골라 별명을 만듦 (예: 용감한 수달 7). 학생이 글자를 직접 치지 않음
  *  - 한 기기에 여러 별명 보관, 비밀 숫자 4자리로 내 기록 지키기
- *  - "나만 쓰는 기기"를 고르면 다음부터 바로 시작
+ *  - (12-11) "나만 쓰는 기기(다음부터 바로 시작)"는 없앰: 학교 공용 태블릿에서 다음 학생이 앞 학생으로 시작하는 일이 생겨서.
+ *    같은 탭 안에서 게임 사이를 옮겨 다닐 때만 다시 고르지 않음(sessionStorage)
  *  - 기록은 별명마다 따로: localStorage "demo-racer:p:<별명ID>:..." 아래에 저장
  */
 (function () {
@@ -77,7 +78,8 @@
   function pick(opt) {
     const TITLE = (opt && opt.title) || "🏁 누가 달릴까요?";   // 보스 레이드 화면은 "누가 참여할까요?"
     const ids = list();
-    const cur = sessionStorage.getItem(CUR) || Store.load(SOLO, null);
+    Store.clear(SOLO);   // 예전에 체크해 둔 '나만 쓰는 기기'도 지움
+    const cur = sessionStorage.getItem(CUR);
     const found = ids.find(p => p.id === cur);
     if (found) { sessionStorage.setItem(CUR, found.id); return Promise.resolve(asPlayer(found)); }
     return new Promise(resolve => {
@@ -115,7 +117,7 @@
         box.innerHTML = `<h1 style="text-align:center;font-size:1.4rem">${title}</h1><p class="sub" style="text-align:center">🔒 비밀 숫자 4자리</p>
           <div class="dots">${"<i></i>".repeat(4)}</div><div class="msg" id="wMsg"></div>
           <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-n="${n}">${n}</button>`).join("")}<button data-n="back">⌫</button><button data-n="0">0</button><button data-n="esc" style="font-size:1rem">← 뒤로</button></div>
-          ${soloBox ? `<label class="chk"><input type="checkbox" id="wSolo"> 나만 쓰는 기기예요 (다음부터 바로 시작)</label>` : ""}`;
+          ${soloBox ? `` : ""}`;
         const dots = [...box.querySelectorAll(".dots i")], msg = box.querySelector("#wMsg");
         const show = () => dots.forEach((d, i) => d.classList.toggle("f", i < pin.length));
         box.querySelector(".pad").onclick = e => {
@@ -125,7 +127,7 @@
           if (pin.length >= 4) return;
           pin += n; show();
           if (pin.length === 4) setTimeout(() => {
-            if (hash(p.id, pin) === p.pin) { if (soloBox && box.querySelector("#wSolo").checked) Store.save(SOLO, p.id); ok(); return; }
+            if (hash(p.id, pin) === p.pin) { if (soloBox && false) Store.save(SOLO, p.id); ok(); return; }
             tries++; pin = ""; show(); msg.textContent = tries >= 3 ? "비밀 숫자가 달라요. 잊었으면 선생님께 말해요" : "비밀 숫자가 달라요. 다시 눌러요";
             box.querySelector(".dots").classList.remove("shake"); void box.offsetWidth; box.querySelector(".dots").classList.add("shake");
           }, 120);
@@ -170,7 +172,7 @@
             <p class="sub" style="text-align:center">🔒 ${first ? "한 번 더 눌러 확인해요" : "나만 아는 <b>비밀 숫자 4자리</b>를 정해요<br><small>생일·전화번호 말고, 기억하기 쉬운 숫자로!</small>"}</p>
             <div class="dots">${"<i></i>".repeat(4)}</div><div class="msg" id="wMsg"></div>
             <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-n="${n}">${n}</button>`).join("")}<button data-n="back">⌫</button><button data-n="0">0</button><button data-n="esc" style="font-size:1rem">← 뒤로</button></div>
-            <label class="chk"><input type="checkbox" id="wSolo"> 나만 쓰는 기기예요 (다음부터 바로 시작)</label>`;
+            `;
           const dots = [...box.querySelectorAll(".dots i")], msg = box.querySelector("#wMsg");
           box.querySelector(".pad").onclick = e => {
             const n = e.target.dataset.n; if (n == null) return;
@@ -181,12 +183,12 @@
             setTimeout(() => {
               if (!first) { first = pin; pin = ""; ask(); return; }
               if (pin !== first) { first = ""; pin = ""; ask(); box.querySelector("#wMsg").textContent = "두 번 누른 숫자가 달라요. 처음부터 다시 정해요"; return; }
-              if (onSave) { onSave(pin, box.querySelector("#wSolo").checked); return; }
+              if (onSave) { onSave(pin, false); return; }
               const all = list(), id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
               const p = { id, adj: sel.adj, ani: sel.ani, num: sel.num, grade: sel.grade, pin: hash(id, pin), made: Date.now() };
               if (!all.length && hasOld()) migrate(id);
               all.push(p); saveList(all);
-              if (box.querySelector("#wSolo").checked) Store.save(SOLO, id);
+              if (false) Store.save(SOLO, id);
               done(p);
             }, 120);
           };

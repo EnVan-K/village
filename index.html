@@ -110,6 +110,7 @@
 <div id="panel"><div class="card" id="card"></div></div>
 <script src="common.js"></script>
 <script src="racer-profile.js"></script>
+<script src="wallet.js"></script>
 <script src="qformat.js"></script>
 <script src="questions.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
@@ -190,14 +191,12 @@ const town = Object.assign({ house: 1, roof: 0, wall: 0, fence: false, items: Ar
 if (!Array.isArray(town.items) || town.items.length !== 8) town.items = Array(8).fill(null);
 if (town.day !== TODAY) Object.assign(town, { day: TODAY, today: 0, bonus: false });
 const saveTown = () => { if (PLAYER) Store.save(TK, town); };
-const prof = () => Store.load(NS + "profile", null) || {};
-const coins = () => prof().coins || 0;
-function addCoins(n, q) {
-  const p = prof(); p.coins = Math.max(0, (p.coins || 0) + n);
-  if (q && n > 0) { const qd = p.qdays = p.qdays || {}, dd = qd[q.id] = qd[q.id] || []; if (!dd.includes(TODAY)) { dd.push(TODAY); if (dd.length > 3) dd.shift(); } }
-  Store.save(NS + "profile", p); hud();
-}
-if (PREVIEW && !town.gift) { town.gift = true; addCoins(100); }   // 미리 보기 선물: 꾸미기를 바로 해 볼 수 있게
+// 코인은 모든 게임이 같이 쓰는 공용 지갑(wallet.js)으로
+const W = PLAYER ? window.Wallet(NS, "town") : null;
+const coins = () => W ? W.coins() : 0;
+document.addEventListener("click", e => { if (W && e.target.closest(".coinp")) { e.preventDefault(); window.Wallet.showLog(NS); } });   // 🪙 누르면 내 코인 내역
+const spend = (n, why) => { const ok = W && W.spend(n, why); hud(); return ok; };
+if (PREVIEW && !town.gift) { town.gift = true; W.gift(100, "미리 보기 선물"); }   // 미리 보기 선물: 꾸미기를 바로 해 볼 수 있게
 saveTown();
 const myLook = () => ({ house: town.house, roof: town.roof, wall: town.wall, fence: town.fence, items: town.items.slice() });
 
@@ -645,7 +644,7 @@ plots.forEach(p => { if (!p.g) buildPlot(p.i); });
 function hud() {
   if (!READY) return;
   if (TV) return tvPaint();
-  $("stats").innerHTML = `<span class="pill">🪙 ${coins()}</span><span class="pill">📅 오늘 ${Math.min(town.today, GOAL)}/${GOAL}${town.bonus ? " ✅" : ""}</span><span class="pill" title="틀린 문제가 별이 되어 숨어 있어요">⭐ 복습 별 ${stars.length}</span>`;
+  $("stats").innerHTML = `<span class="pill coinp" title="내 코인 내역 보기" style="cursor:pointer">🪙 ${coins()}</span><span class="pill">📅 오늘 ${Math.min(town.today, GOAL)}/${GOAL}${town.bonus ? " ✅" : ""}</span><span class="pill" title="틀린 문제가 별이 되어 숨어 있어요">⭐ 복습 별 ${stars.length}</span>`;
   $("bCam").textContent = town.cam === "top" ? "🎥 위에서 보기" : "🎥 뒤에서 보기";
   $("bHome").disabled = MY_PLOT < 0;
   $("tag").textContent = PREVIEW ? "🧪 혼자 미리 보기 — 친구들은 컴퓨터가 움직여요 · 기록은 미리 보기 칸에만" : net.alive ? `🏡 ${code}번 마을 방 · 친구 ${others.size}명${setMode ? " · 📚 선생님 문제" : ""}` : "";
@@ -694,10 +693,10 @@ function answer(v, skip) {
   hostSend({ t: "ans", ok: ok ? 1 : 0, review: ok && review ? 1 : 0, star: src.star ? 1 : 0, it: [String(q.id), q.q, ansText(q), ok ? 1 : 0, String(chose || "").slice(0, 40), Q.play] });
   let msg;
   if (ok) {
-    const c = src.star ? 30 : review ? 20 : 10; addCoins(c, q); fly(`+${c} 🪙`, "gold");
+    let c = W.answer(q, { review: review || !!src.star }); if (src.star) c += W.bonus("star", 10, "복습 별 되찾기"); hud(); fly(`+${c} 🪙`, "gold");
     if (src.star) { scene.remove(src.star.g); stars.splice(stars.indexOf(src.star), 1); msg = "⭐ 복습 별을 되찾았어요! 이제 이 문제는 기억 상자 위 칸으로 올라가요"; }
     else { town.today++; msg = review ? "💚 복습 성공! 전에 틀린 문제를 맞혔어요" : "🎉 정답!";
-      if (town.today >= GOAL && !town.bonus) { town.bonus = true; addCoins(50); msg += `<br>🏆 오늘의 목표 ${GOAL}문제 달성! 보너스 🪙 50`; setTimeout(() => { fly("🏆 오늘의 목표 달성! +50 🪙", "gold"); myEmote("🎉"); }, 700); }
+      if (town.today >= GOAL && !town.bonus) { town.bonus = true; W.bonus("goal", 50, "오늘 목표 달성"); hud(); msg += `<br>🏆 오늘의 목표 ${GOAL}문제 달성! 보너스 🪙 50`; setTimeout(() => { fly("🏆 오늘의 목표 달성! +50 🪙", "gold"); myEmote("🎉"); }, 700); }
       saveTown(); }
     me.g.userData.hop = 1;
   } else {
@@ -733,12 +732,12 @@ function openShop(msg = "") {
   $("shX").onclick = closePanel;
   $("card").onclick = e => {
     const t = e.target.closest("button"); if (!t || t.disabled || t.id === "shX") return; let note = "";
-    if (t.dataset.up) { const cost = HOUSE_COST[d.house + 1]; if (coins() < cost) return; addCoins(-cost); d.house++; town.house = d.house; note = d.house === 3 ? "🏰 2층 집이 되었어요!" : "🏡 집이 커졌어요!"; }
-    else if (t.dataset.fence) { if (d.fence) { d.fence = false; note = "울타리를 치웠어요"; } else { if (coins() < FENCE_COST) return; addCoins(-FENCE_COST); d.fence = true; note = "🧱 울타리를 세웠어요!"; } town.fence = d.fence; }
-    else if (t.dataset.roof != null) { const i = +t.dataset.roof; if (i === d.roof) return; addCoins(-PAINT_COST); d.roof = town.roof = i; note = "🎨 지붕을 칠했어요!"; }
-    else if (t.dataset.wall != null) { const i = +t.dataset.wall; if (i === d.wall) return; addCoins(-PAINT_COST); d.wall = town.wall = i; note = "🎨 벽을 칠했어요!"; }
-    else if (t.dataset.buy) { const k = t.dataset.buy, s = d.items.indexOf(null); if (s < 0 || coins() < ITEMS[k][2]) return; addCoins(-ITEMS[k][2]); d.items[s] = k; note = `${ITEMS[k][0]} ${ITEMS[k][1]}을(를) 놓았어요!`; }
-    else if (t.dataset.del != null) { const s = +t.dataset.del, k = d.items[s]; if (!k) return; addCoins(Math.floor(ITEMS[k][2] / 2)); d.items[s] = null; note = `${ITEMS[k][0]} 치웠어요 (🪙 ${Math.floor(ITEMS[k][2] / 2)} 돌려받음)`; }
+    if (t.dataset.up) { const cost = HOUSE_COST[d.house + 1]; if (!spend(cost, "집 키우기")) return; d.house++; town.house = d.house; note = d.house === 3 ? "🏰 2층 집이 되었어요!" : "🏡 집이 커졌어요!"; }
+    else if (t.dataset.fence) { if (d.fence) { d.fence = false; note = "울타리를 치웠어요"; } else { if (!spend(FENCE_COST, "울타리")) return; d.fence = true; note = "🧱 울타리를 세웠어요!"; } town.fence = d.fence; }
+    else if (t.dataset.roof != null) { const i = +t.dataset.roof; if (i === d.roof || !spend(PAINT_COST, "지붕 칠하기")) return; d.roof = town.roof = i; note = "🎨 지붕을 칠했어요!"; }
+    else if (t.dataset.wall != null) { const i = +t.dataset.wall; if (i === d.wall || !spend(PAINT_COST, "벽 칠하기")) return; d.wall = town.wall = i; note = "🎨 벽을 칠했어요!"; }
+    else if (t.dataset.buy) { const k = t.dataset.buy, s = d.items.indexOf(null); if (s < 0 || !spend(ITEMS[k][2], ITEMS[k][1] + " 놓기")) return; d.items[s] = k; note = `${ITEMS[k][0]} ${ITEMS[k][1]}을(를) 놓았어요!`; }
+    else if (t.dataset.del != null) { const s = +t.dataset.del, k = d.items[s]; if (!k) return; W.refund(Math.floor(ITEMS[k][2] / 2), ITEMS[k][1] + " 치우기"); hud(); d.items[s] = null; note = `${ITEMS[k][0]} 치웠어요 (🪙 ${Math.floor(ITEMS[k][2] / 2)} 돌려받음)`; }
     else return;
     town.items = d.items.slice(); saveTown(); buildPlot(MY_PLOT); hostSend({ t: "look", look: myLook() }); openShop(note);
   };
@@ -1187,7 +1186,7 @@ if (TV) { tvPaint(); if (sessionStorage.getItem("town:code")) openRoom(); }   //
 else if (PREVIEW) { if (!town.helped) openHelp(); }
 else { if (code) connect(); else joinPanel(); }
 refreshStars();
-window.__town = { addOther, removeOther, tick: (sec = 1) => { for (let i = 0; i < sec * 30; i++) tick(1 / 30); }, SHOPCAM, me, bots, others, conns, homes, NPCS, stars, plots, town, get engine() { return engine; }, openQuiz, openShop, answer, Q, refreshStars, addCoins, PORTALS, panel, closePanel, renderer, doors, room, net, openRoom, closeRoom, syncDoors, tvState, get MY_PLOT() { return MY_PLOT; } };
+window.__town = { addOther, removeOther, tick: (sec = 1) => { for (let i = 0; i < sec * 30; i++) tick(1 / 30); }, SHOPCAM, me, bots, others, conns, homes, NPCS, stars, plots, town, get engine() { return engine; }, openQuiz, openShop, answer, Q, refreshStars, addCoins: n => { W.gift(n, "시험"); hud(); }, get W() { return W; }, PORTALS, panel, closePanel, renderer, doors, room, net, openRoom, closeRoom, syncDoors, tvState, get MY_PLOT() { return MY_PLOT; } };
 </script>
 </body>
 </html>
