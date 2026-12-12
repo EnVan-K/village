@@ -992,6 +992,7 @@ function syncDoors() {
 }
 if (TV) { addEventListener("storage", e => { if (e.key === "edu:rooms") syncDoors(); }); setInterval(syncDoors, 3000); }
 async function openRoom(tries = 0) {
+  if (!tries && window.Game.Backup && window.Game.Backup.state === "off") window.Game.Backup.init();   // 📁 자동 백업이 켜져 있으면 이 TV 화면에서도 이어서 저장
   window.KeepAwake && KeepAwake.on();
   room.phase = "connecting"; room.err = ""; tvPaint();
   try { await loadPeer(); } catch (e) { room.phase = "off"; room.err = "연결 도구를 불러오지 못했어요 (인터넷 확인)"; return tvPaint(); }

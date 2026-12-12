@@ -183,5 +183,81 @@
     if (R && R.day !== today) { archiveDay(R); R = null; }
     return R || { day: today, races: [], kids: {}, qs: {} };
   }
-  window.Game = { Store, QuizEngine, showQuiz, toast, renderBoxes, shuffle, el, classResults, archiveDay, summarizeDay, qGroup };
+  // 💾 학급 백업 (선생님 컴퓨터): 보관함·지난 기록·오늘 결과·문제 세트·설정을 파일 하나로 · 불러오면 합침
+  //   자동 백업(크롬·엣지): 한 번 파일을 골라 두면 기록이 바뀔 때마다 그 파일에 다시 씀 (IndexedDB에 파일 손잡이 보관)
+  const Backup = (() => {
+    const KEYS = ["class:vault", "class:history", "class:results", "class:cfg", "edu:sets", "raid:cfg", "town:cfg", "town:homes"];
+    const AT = "class:backupAt", AUTO = "class:autoBackup";
+    const raw = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    function make() { const data = {}; KEYS.forEach(k => { const v = raw(k); if (v != null) try { data[k] = JSON.parse(v); } catch (e) {} }); return { kind: "class-backup", v: 1, saved: Date.now(), data }; }
+    const sig = () => { let h = 0; const t = KEYS.map(k => raw(k) || "").join("\u0001"); for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return t.length + ":" + h; };
+    function stats() {
+      const V = Store.load("class:vault", {}) || {}, H = Store.load("class:history", []) || [], S = Store.load("edu:sets", []) || [];
+      return { nicks: Object.values(V).filter(v => v && v.meta).length, days: H.length, sets: S.length };
+    }
+    function usage() {   // 이 주소(envan-k.github.io)가 쓰는 저장 공간 — 브라우저 한도는 보통 약 5MB
+      let all = 0; const by = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), n = (k.length + (localStorage.getItem(k) || "").length) * 2; all += n; const g = k === "class:vault" ? "vault" : k === "class:history" ? "history" : k.startsWith("edu:") || k.startsWith("class:") || k.startsWith("raid:") || k.startsWith("town:") ? "class" : "players"; by[g] = (by[g] || 0) + n; } } catch (e) {}
+      return { all, by, limit: 5 * 1024 * 1024 };
+    }
+    const fname = () => `학급백업-${new Date().toISOString().slice(0, 10)}.json`;
+    function download(obj) {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj || make())], { type: "application/json" })); a.download = fname();
+      document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+      Store.save(AT, Date.now());
+    }
+    // 불러오기: 지우지 않고 합침 — 같은 별명은 더 최근 것, 지난 기록은 없는 날만, 문제 세트는 없는 것만(같으면 더 최근에 고친 것)
+    function merge(d) {
+      if (d && d.kind === "class-vault" && d.vault) d = { kind: "class-backup", data: { "class:vault": d.vault } };   // 예전 '보관함 파일'도 받음
+      if (!d || d.kind !== "class-backup" || !d.data) throw new Error("학급 백업 파일이 아니에요");
+      const D = d.data, n = { nicks: 0, days: 0, sets: 0 };
+      if (D["class:vault"] && typeof D["class:vault"] === "object") { const V = Store.load("class:vault", {}) || {};
+        for (const [pid, v] of Object.entries(D["class:vault"])) if (v && v.meta && v.meta.id === pid && (!V[pid] || (v.at || 0) > (V[pid].at || 0))) { V[pid] = v; n.nicks++; }
+        localStorage.setItem("class:vault", JSON.stringify(V)); }
+      if (Array.isArray(D["class:history"])) { const H = Store.load("class:history", []) || [];
+        D["class:history"].forEach(h => { if (h && h.day && h.kids && !H.some(x => x.day === h.day)) { H.push(h); n.days++; } });
+        H.sort((a, b) => (a.t || 0) - (b.t || 0)); while (H.length > 120) H.shift(); while (H.length > 1 && JSON.stringify(H).length > 1.2e6) H.shift();
+        localStorage.setItem("class:history", JSON.stringify(H)); }
+      if (Array.isArray(D["edu:sets"])) { const S = Store.load("edu:sets", []) || [];
+        D["edu:sets"].forEach(s => { if (!s || !s.id || !Array.isArray(s.qs)) return; const i = S.findIndex(x => x.id === s.id);
+          if (i < 0) { S.push(s); n.sets++; } else if ((s.updated || 0) > (S[i].updated || 0)) { S[i] = s; n.sets++; } });
+        localStorage.setItem("edu:sets", JSON.stringify(S)); }
+      const today = new Date().toDateString(), R = D["class:results"], L = Store.load("class:results", null);
+      if (R && R.day === today && (!L || L.day !== today || !(L.races || []).length)) Store.save("class:results", R);
+      ["class:cfg", "raid:cfg", "town:cfg", "town:homes"].forEach(k => { if (D[k] != null && raw(k) == null) Store.save(k, D[k]); });
+      return n;
+    }
+    // ── 자동 백업 파일 ──
+    const can = () => typeof window.showSaveFilePicker === "function" && typeof indexedDB !== "undefined";
+    const idb = (mode, fn) => new Promise((res, rej) => { const o = indexedDB.open("edu-backup", 1); o.onupgradeneeded = () => o.result.createObjectStore("h"); o.onerror = () => rej(o.error);
+      o.onsuccess = () => { const tx = o.result.transaction("h", mode), st = tx.objectStore("h"), r = fn(st); tx.oncomplete = () => res(r && r.result); tx.onerror = () => rej(tx.error); }; });
+    let handle = null, state = "off", lastSig = "", timer = 0; const subs = new Set();
+    const emit = () => subs.forEach(f => { try { f(state); } catch (e) {} });
+    async function write() {
+      if (!handle || state !== "on") return false;
+      try { const w = await handle.createWritable(); await w.write(JSON.stringify(make())); await w.close(); lastSig = sig(); Store.save(AUTO, { at: Date.now(), name: handle.name }); return true; }
+      catch (e) { state = "need"; emit(); return false; }
+    }
+    const loop = () => { clearInterval(timer); timer = setInterval(() => { if (state === "on" && sig() !== lastSig) write(); }, 45000); };
+    async function init() {   // 페이지가 열릴 때: 전에 고른 파일이 있으면 이어서 (권한이 남아 있으면 바로, 아니면 '다시 켜기' 한 번)
+      if (!can()) { state = "nosupport"; emit(); return state; }
+      try { handle = await idb("readonly", st => st.get("file")); } catch (e) { handle = null; }
+      if (!handle) { state = "off"; emit(); return state; }
+      let p = "prompt"; try { p = await handle.queryPermission({ mode: "readwrite" }); } catch (e) {}
+      state = p === "granted" ? "on" : "need"; emit(); if (state === "on") { loop(); write(); }
+      return state;
+    }
+    async function turnOn() {   // 단추를 눌렀을 때만 (브라우저가 파일 창·권한 창을 띄움)
+      if (!can()) return false;
+      try {
+        if (handle && state === "need") { if ((await handle.requestPermission({ mode: "readwrite" })) !== "granted") return false; }
+        else { handle = await window.showSaveFilePicker({ suggestedName: "학급백업-자동.json", types: [{ description: "학급 백업", accept: { "application/json": [".json"] } }] }); await idb("readwrite", st => st.put(handle, "file")); }
+        state = "on"; loop(); const ok = await write(); if (ok) Store.save(AT, Date.now()); emit(); return ok;
+      } catch (e) { return false; }
+    }
+    async function turnOff() { clearInterval(timer); handle = null; state = "off"; try { await idb("readwrite", st => st.delete("file")); } catch (e) {} Store.clear(AUTO); emit(); }
+    // 자동 백업이 켜져 있으면 쓸 때마다 '마지막 백업'도 그 시각
+    const lastAt = () => Math.max(+Store.load(AT, 0) || 0, +((Store.load(AUTO, null) || {}).at) || 0);
+    return { KEYS, make, merge, download, stats, usage, can, init, turnOn, turnOff, write, lastAt, get state() { return state; }, get fileName() { return handle ? handle.name : ""; }, on: f => subs.add(f) };
+  })();
+  window.Game = { Store, QuizEngine, showQuiz, toast, renderBoxes, shuffle, el, classResults, archiveDay, summarizeDay, qGroup, Backup };
 })();
