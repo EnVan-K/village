@@ -130,6 +130,7 @@ const clean = t => String(t ?? "").replace(/</g, "＜").replace(/>/g, "＞").tri
 const URLQ = new URLSearchParams(location.search);
 const PREVIEW = URLQ.has("preview"), TV = !PREVIEW && !URLQ.has("room") && !URLQ.has("play"), PLAY = !PREVIEW && !TV;
 const PREFIX = "jdracer-kr-", MAXK = 30;
+const HUB_URL = "https://envan-k.github.io/portfolio/";   // 📒 나의 배움 포트폴리오(통합 홈) — 올릴 때 새 주소로 바뀜
 const DUNGEON_URL = "https://envan-k.github.io/dungeon/?room=", RACE_URL = "https://envan-k.github.io/racer/demos/racer.html?room=", RAID_URL = "https://envan-k.github.io/raid/play.html?room=", CLASS_URL = "https://envan-k.github.io/racer/demos/class.html", RAIDTV_URL = "https://envan-k.github.io/raid/", RES_URL = "https://envan-k.github.io/racer/demos/class.html?tab=res";
 let code = (URLQ.get("room") || "").replace(/\D/g, "").slice(0, 4);
 if (URLQ.has("room")) history.replaceState(null, "", location.pathname + "?play");
@@ -879,7 +880,7 @@ function joinPanel(err = "") {
     <p><input class="codeIn" id="code" inputmode="numeric" maxlength="4" placeholder="0000" value="${esc(code)}"></p>
     <p><button class="btn primary" id="join" style="font-size:1.15rem;padding:12px 28px">🚪 들어가기</button></p>
     ${err ? `<div class="err">⚠️ ${esc(err)}</div>` : ""}
-    <p class="muted">${EMOJI[PLAYER.ani] || "🙂"} ${esc(PLAYER.nick)} <button class="btn" id="who" style="padding:5px 10px;font-size:.85rem">다른 별명</button></p></div>`);
+    <p class="muted">${EMOJI[PLAYER.ani] || "🙂"} ${esc(PLAYER.nick)} <button class="btn" id="who" style="padding:5px 10px;font-size:.85rem">다른 별명</button> <a class="btn" href="${HUB_URL}" style="padding:5px 10px;font-size:.85rem;text-decoration:none">📒 내 포트폴리오</a></p></div>`);
   $("join").onclick = () => { const c = $("code").value.replace(/\D/g, ""); if (c.length !== 4) return joinPanel("방 번호 4자리를 적어 주세요"); code = c; connect(); };
   $("code").onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") $("join").click(); };
   $("who").onclick = () => window.RacerProfile.switchUser();
