@@ -12,6 +12,10 @@
  *    NS+"profile"     .coins(지금 코인) · .earned(지금까지 번 코인 — 다음 단계 '배움 레벨'에 씀) · .qdays(문제별 맞힌 날)
  *    NS+"wallet"      오늘 셈 { day, q:{문제id:오늘 맞힌 횟수}, b:{게임:보상:횟수}, e:오늘 번 코인, g:{게임:오늘 번 코인} }
  *    NS+"wallet:log"  받은·쓴 내역 [[시각, 게임, 코인, 이유], …] 최근 200개
+ *    NS+"bag"         🏆 보물 가방 { id: { e:이모지, n:이름, from:얻은 게임, c:몇 번, at:처음 얻은 때 } } — 2단계
+ *    NS+"ach"         📒 포트폴리오에서 받은 업적 보상 { 업적id: 받은 때 }
+ *  2단계(게임을 넘나드는 보상): 던전·레이드·레이싱에서 얻은 트로피가 가방에 모이고 → 마을 집 마당에 놓고 → 포트폴리오 선반에 보여요
+ *            Wallet.bag(NS).add("dgn:수학", "🐲", "분수 드래곤 트로피", "dungeon")  → 처음이면 true (Wallet.trophyToast로 알림)
  *  매번 저장된 값을 다시 읽고 고쳐 써요 → 게임 화면 두 개가 서로 코인을 덮어쓰지 않아요.
  */
 (function () {
@@ -27,7 +31,7 @@
     "town:goal": 1, "town:star": 10,
     "dungeon:boss": 3, "dungeon:chest": 8,
   };
-  const GAME = { racer: ["🏁", "정답 레이싱"], raid: ["🐉", "보스 레이드"], town: ["🏡", "배움 마을"], dungeon: ["⚔️", "지식 던전"], gift: ["🎁", "선물"] };
+  const GAME = { racer: ["🏁", "정답 레이싱"], raid: ["🐉", "보스 레이드"], town: ["🏡", "배움 마을"], dungeon: ["⚔️", "지식 던전"], gift: ["🎁", "선물"], portfolio: ["📒", "포트폴리오"] };
 
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
@@ -125,6 +129,27 @@
   Wallet.showLog = ns => {
     const W = Wallet(ns, "racer"), p = load(ns + "profile", null) || {};
     popup("🪙 내 코인 내역", W.coins(), W.today(), p.earned || 0, load(ns + "wallet:log", []));
+  };
+  // 🏆 보물 가방 (게임을 넘나드는 보상) — 트로피는 쓰면 없어지는 게 아니라 모아 두고 꺼내 놓는 것
+  Wallet.bag = ns => {
+    const K = ns + "bag", T = s => String(s == null ? "" : s).replace(/[<>|]/g, "");
+    return {
+      list: () => load(K, {}) || {},
+      has: id => !!(load(K, {}) || {})[id],
+      add(id, e, n, from, quiet) {   // 처음 얻었으면 true
+        const B = load(K, {}) || {}, old = B[id];
+        B[id] = { e: T(e).slice(0, 8) || "🏆", n: T(n).slice(0, 24), from: T(from).slice(0, 12), c: (old ? old.c || 1 : 0) + (quiet && old ? 0 : 1), at: old ? old.at : Date.now() };
+        save(K, B); return !old;
+      },
+    };
+  };
+  // 새 보물 알림 (모든 게임 공용 · 화면 위에 잠깐)
+  Wallet.trophyToast = (e, n, sub) => {
+    const el = document.createElement("div");
+    el.style.cssText = "position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translate(-50%,-20px);opacity:0;z-index:400;background:linear-gradient(135deg,#ffd23f,#ffb020);color:#3a2a00;border-radius:18px;padding:10px 18px;font-family:inherit;font-weight:900;box-shadow:0 10px 30px rgba(0,0,0,.3);text-align:center;transition:.35s;max-width:92vw;pointer-events:none";
+    el.innerHTML = `🏆 새 보물! <span style="font-size:1.4em;vertical-align:-3px">${e}</span> ${String(n).replace(/</g, "")}<br><small style="font-weight:700">${sub || "🏡 배움 마을 내 집 마당에 놓을 수 있어요"}</small>`;
+    document.body.appendChild(el); requestAnimationFrame(() => { el.style.opacity = 1; el.style.transform = "translate(-50%,0)"; });
+    setTimeout(() => { el.style.opacity = 0; setTimeout(() => el.remove(), 400); }, 3800);
   };
   Wallet.showSummary = (title, data, note) => {
     const S = Wallet.summary(data);
