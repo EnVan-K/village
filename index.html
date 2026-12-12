@@ -1094,8 +1094,9 @@ function gotAns(k, d) {
   if (!it || !tvState.rn) return;
   tvState.n++; if (ok) tvState.ok++;
   const today = new Date().toDateString();
-  let R = Store.load("class:results", null); if (!R || R.day !== today) R = { day: today, races: [], kids: {}, qs: {} };
-  let rec = R.races.find(r => r.rn === tvState.rn); if (!rec) { rec = { rn: tvState.rn, town: true, at: tvState.at, track: "town", set: setName(), rows: [] }; R.races.push(rec); }
+  let R = (window.Game.classResults ? window.Game.classResults() : ((R0 => R0 && R0.day === today ? R0 : { day: today, races: [], kids: {}, qs: {} })(Store.load("class:results", null))));
+  const rn = k.dg ? tvState.rn + ":dg" : tvState.rn;   // 던전에서 푼 문제는 '지식 던전' 판으로 따로
+  let rec = R.races.find(r => r.rn === rn); if (!rec) { rec = k.dg ? { rn, dungeon: true, at: tvState.at, track: "dungeon", set: setName(), rows: [] } : { rn, town: true, at: tvState.at, track: "town", set: setName(), rows: [] }; R.races.push(rec); }
   let row = rec.rows.find(r => r.pid === k.pid); const first = !row;
   if (!row) { row = { pid: k.pid, name: k.name, grade: k.grade, ft: 0, cut: true, right: 0, n: 0, items: [] }; rec.rows.push(row); }
   row.n++; if (ok) row.right++; if (row.items.length < 60) row.items.push(it);
@@ -1209,7 +1210,7 @@ if (TV) { tvPaint(); if (sessionStorage.getItem("town:code")) openRoom(); }   //
 else if (PREVIEW) { if (!town.helped) openHelp(); }
 else { if (code) connect(); else joinPanel(); }
 refreshStars();
-window.__town = { addOther, removeOther, tick: (sec = 1) => { for (let i = 0; i < sec * 30; i++) tick(1 / 30); }, SHOPCAM, me, bots, others, conns, homes, NPCS, stars, plots, town, get engine() { return engine; }, openQuiz, openShop, answer, Q, refreshStars, addCoins: n => { W.gift(n, "시험"); hud(); }, get W() { return W; }, PORTALS, panel, closePanel, renderer, doors, room, net, openRoom, closeRoom, syncDoors, tvState, get MY_PLOT() { return MY_PLOT; } };
+window.__town = { addOther, removeOther, tick: (sec = 1) => { for (let i = 0; i < sec * 30; i++) tick(1 / 30); }, SHOPCAM, me, bots, others, conns, homes, NPCS, stars, plots, town, get engine() { return engine; }, openQuiz, openShop, answer, Q, refreshStars, addCoins: n => { W.gift(n, "시험"); hud(); }, get W() { return W; }, PORTALS, panel, closePanel, renderer, doors, room, net, openRoom, closeRoom, syncDoors, tvState, gotAns, get MY_PLOT() { return MY_PLOT; } };
 </script>
 </body>
 </html>

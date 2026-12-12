@@ -135,5 +135,53 @@
   document.addEventListener("visibilitychange", () => { if (KeepAwake.want && document.visibilityState === "visible") KeepAwake.on(); });
   window.KeepAwake = KeepAwake;
 
-  window.Game = { Store, QuizEngine, showQuiz, toast, renderBoxes, shuffle, el };
+  // 📊 학급 결과: 오늘 것은 class:results, 지난날은 class:history 에 하루 요약으로 쌓음 (최대 120일·약 1.2MB까지 — 넘으면 오래된 날부터 · 선생님 컴퓨터에만)
+  //   학급 보관함(class:vault)이 저장 공간을 못 쓰게 되지 않도록 크기를 묶어 둠
+  //   요약 = 게임별 판 수 · 학생(별명)마다 푼/맞힌 수·게임별 판·과목별·많이 틀린 문제 10개 · 문제별 합계
+  const BANK_S = {};
+  const qGroup = (q, set) => {
+    if (!Object.keys(BANK_S).length) [].concat(window.QUESTION_BANK || [], window.BLANK_BANK || []).forEach(b => { if (b && b.q && b.s) BANK_S[String(b.q).replace(/</g, "＜").replace(/>/g, "＞").trim()] = b.s; });
+    const k = String(q || "").trim();
+    if (BANK_S[k]) return BANK_S[k];
+    const t = String(set || "").replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").trim();
+    return t && t !== "📘 기본 문제" ? t : "기타";
+  };
+  const gameOf = r => r.solo ? "solo" : r.raid ? "raid" : r.town ? "town" : r.dungeon ? "dungeon" : "race";
+  function summarizeDay(R, full) {
+    const S = { day: R.day, t: new Date(R.day).getTime() || Date.now(), games: {}, wins: 0, kids: {}, qs: {} };
+    (R.races || []).forEach(r => {
+      const g = gameOf(r); S.games[g] = (S.games[g] || 0) + 1; if (r.raid && r.win) S.wins++;
+      (r.rows || []).forEach(w => {
+        const k = S.kids[w.pid] = S.kids[w.pid] || { name: w.name, grade: w.grade, n: 0, right: 0, g: {}, sb: {}, wr: {} };
+        k.name = w.name || k.name; k.grade = w.grade || k.grade; k.g[g] = (k.g[g] || 0) + 1;
+        const items = Array.isArray(w.items) ? w.items : [];
+        if (items.length) items.forEach(it => {
+          const q = String(it[1] || ""), a = String(it[2] || ""), ok = !!it[3], ch = String(it[4] || ""), grp = qGroup(q, r.set);
+          k.n++; if (ok) k.right++;
+          const b = k.sb[grp] = k.sb[grp] || [0, 0]; b[0]++; if (ok) b[1]++;
+          const key = q + "‖" + a, qq = S.qs[key] = S.qs[key] || { q, a, grp, n: 0, wrong: 0, w: {} }; qq.n++;
+          if (!ok) { qq.wrong++; if (ch) qq.w[ch] = (qq.w[ch] || 0) + 1; const x = k.wr[key] = k.wr[key] || [q, a, 0, "", grp]; x[2]++; if (ch) x[3] = ch; }
+        });
+        else { k.n += +w.n || 0; k.right += +w.right || 0; }
+      });
+    });
+    Object.values(S.kids).forEach(k => { k.wr = Object.values(k.wr).sort((a, b) => b[2] - a[2]).slice(0, full ? 50 : 8); });
+    if (!full) { const top = Object.entries(S.qs).filter(([, q]) => q.wrong > 0).sort((a, b) => b[1].wrong - a[1].wrong).slice(0, 50); S.qs = Object.fromEntries(top); }
+    return S;
+  }
+  function archiveDay(R) {
+    if (!R || !R.day || !Array.isArray(R.races) || !R.races.length) return;
+    const H = Store.load("class:history", []) || [];
+    if (H.some(h => h.day === R.day)) return;
+    H.push(summarizeDay(R)); H.sort((a, b) => a.t - b.t);
+    while (H.length > 120) H.shift();
+    while (H.length > 1 && JSON.stringify(H).length > 1.2e6) H.shift();
+    for (let i = 0; i < 60; i++) { try { localStorage.setItem("class:history", JSON.stringify(H)); return; } catch (e) { if (H.length <= 1) return; H.shift(); } }   // 가득 차면 오래된 날부터 버림
+  }
+  function classResults() {
+    const today = new Date().toDateString(); let R = Store.load("class:results", null);
+    if (R && R.day !== today) { archiveDay(R); R = null; }
+    return R || { day: today, races: [], kids: {}, qs: {} };
+  }
+  window.Game = { Store, QuizEngine, showQuiz, toast, renderBoxes, shuffle, el, classResults, archiveDay, summarizeDay, qGroup };
 })();
